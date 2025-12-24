@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Study Chat Board</title>
+    <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+
+<div class="chat-container">
+    <header class="chat-header">
+        <h2>📘 Study Chat Board</h2>
+        <p>Ask anything about your subjects</p>
+    </header>
+
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <div class="chat-input">
+        <input type="text" id="userInput" placeholder="Ask your question..." />
+        <button onclick="sendMessage()">Send</button>
+    </div>
+
+    <button class="back-btn" onclick="goBack()">← Back to Quiz</button>
+</div>
+
+<script src="chat.js"></script>
+</body>
+</html>
