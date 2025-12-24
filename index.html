@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Application</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 600px; margin: 50px auto; padding: 20px; }
+        .setup-section { margin-bottom: 30px; }
+        .setup-section input, .setup-section select, .setup-section button { 
+            display: block; margin: 10px 0; padding: 8px; width: 100%; box-sizing: border-box; 
+        }
+        .quiz-section { display: none; }
+        .progress { color: #666; font-size: 14px; margin-bottom: 20px; }
+        .question-text { font-size: 18px; font-weight: bold; margin: 20px 0; }
+        .options { margin: 20px 0; }
+        .option-btn { 
+            display: block; width: 100%; padding: 12px; margin: 10px 0; 
+            border: 2px solid #ddd; background: white; cursor: pointer; border-radius: 5px;
+            font-size: 16px; text-align: left; transition: all 0.3s;
+        }
+        .option-btn:hover { border-color: #0066cc; background: #f0f7ff; }
+        .option-btn:disabled { cursor: not-allowed; opacity: 0.6; }
+        .correct { background: #d4edda; border-color: #28a745; color: #155724; }
+        .incorrect { background: #f8d7da; border-color: #dc3545; color: #721c24; }
+        .feedback { margin: 20px 0; padding: 15px; border-radius: 5px; font-weight: bold; }
+        .feedback.correct { background: #d4edda; color: #155724; }
+        .feedback.incorrect { background: #f8d7da; color: #721c24; }
+        .navigation { margin-top: 20px; }
+        .navigation button { padding: 10px 20px; margin-right: 10px; cursor: pointer; }
+        .results { text-align: center; padding: 30px; }
+        .results h2 { color: #0066cc; }
+        .score { font-size: 32px; color: #28a745; font-weight: bold; margin: 20px 0; }
+        .subject-buttons,
+.topic-buttons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.subject-buttons button,
+.topic-buttons button {
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.subject-buttons button:hover,
+.topic-buttons button:hover {
+    background-color: #f9fafb;
+    border-color: #2563eb;
+}
+
+.subject-buttons button.active {
+    background-color: #2563eb;
+    color: white;
+    border-color: #2563eb;
+}
+
+        
+    </style>
+</head>
+<body>
+
+<h1>Concept Readiness Quiz</h1>
+
+<div class="setup-section" id="setupSection">
+    <label>Name:</label>
+    <input type="text" id="username" placeholder="Enter your name">
+    
+    <label>Class:</label>
+    <input type="number" id="studentClass" placeholder="e.g. 10">
+    
+    <label>Age:</label>
+    <input type="number" id="studentAge" placeholder="e.g. 15">
+    
+    <label>Choose a Subject:</label>
+
+<div class="subject-buttons">
+    <button onclick="selectSubject('Science')">Science</button>
+    <button onclick="selectSubject('Mathematics')">Mathematics</button>
+    <button onclick="selectSubject('English')">English</button>
+    <button onclick="selectSubject('Social')">Social</button>
+</div>
+
+<div id="topicsSection" class="topics-section" style="display:none;">
+    <label>Choose a Topic:</label>
+    <div id="topicsContainer" class="topic-buttons"></div>
+</div>
+
+    
+    
+    <pre id="output"></pre>
+</div>
+
+<div class="quiz-section" id="quizSection">
+    <div class="progress" id="progressBar"></div>
+    <div class="question-text" id="questionText"></div>
+    <div class="options" id="optionsContainer"></div>
+    <div class="feedback" id="feedback" style="display: none;"></div>
+    <div class="navigation">
+        <button onclick="nextQuestion()" id="nextBtn" style="display: none;">Next Question</button>
+        <button onclick="showResults()" id="finishBtn" style="display: none;">Finish Quiz</button>
+    </div>
+</div>
+
+<div class="results" id="resultsSection" style="display: none;">
+    <h2>Quiz Completed!</h2>
+    <p id="userGreeting"></p>
+    <div class="score" id="scoreDisplay"></div>
+    <p id="performanceMessage"></p>
+    <button onclick="location.reload()">Take Quiz Again</button>
+</div>
+
+<script>
+let quizData = [];
+let currentQuestionIndex = 0;
+let score = 0;
+let answered = false;
+
+async function generateQuiz() {
+    const username = document.getElementById('username').value;
+    const studentClass = document.getElementById('studentClass').value;
+    const studentAge = document.getElementById('studentAge').value;
+    const subject = selectedSubject;
+const topic = selectedTopic;
+
+if (!subject || !topic) {
+    outputDiv.textContent = "Please select subject and topic";
+    return;
+}
+
+    const outputDiv = document.getElementById("output");
+
+    if (!username || !studentClass || !studentAge) {
+        outputDiv.textContent = "Please fill in all fields";
+        return;
+    }
+
+    const apiKey = "AIzaSyBiedD7yzl8Pu2r0UWTI12qCdbPOyJIp5g"; 
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey;
+
+    const requestBody = {
+        contents: [{
+            parts: [{
+               text: `
+You are a JSON generator.
+
+Return ONLY valid JSON.
+Do NOT include explanations.
+Do NOT include markdown.
+Do NOT include extra text.
+
+Create exactly 5 multiple-choice questions for a ${studentClass} class student (age ${studentAge})
+on the subject ${selectedSubject} and topic "${selectedTopic}".
+
+Required JSON format:
+{
+  "questions": [
+    {
+      "q": "Question text",
+      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "correct": "Option A"
+    }
+  ]
+}
+`
+
+
+
+            }]
+        }]
+    };
+
+    outputDiv.textContent = "Generating quiz...";
+
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody)
+        });
+
+        if (!response.ok) {
+            throw new Error(`API Error: ${response.status}`);
+        }
+
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+        if (!text) {
+            throw new Error("No response from API");
+        }
+
+        let jsonData = null;
+        try {
+            jsonData = JSON.parse(text);
+        } catch (e) {
+            const jsonMatch = text.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                jsonData = JSON.parse(jsonMatch[0]);
+            } else {
+                throw new Error("Invalid response format");
+            }
+        }
+
+        if (!jsonData.questions || !Array.isArray(jsonData.questions)) {
+            throw new Error("Invalid JSON structure");
+        }
+
+        quizData = jsonData.questions;
+        currentQuestionIndex = 0;
+        score = 0;
+        answered = false;
+
+        document.getElementById('setupSection').style.display = 'none';
+        document.getElementById('quizSection').style.display = 'block';
+        document.getElementById('resultsSection').style.display = 'none';
+
+        displayQuestion();
+
+    } catch (error) {
+        console.error("Error:", error);
+        outputDiv.textContent = `Error: ${error.message}`;
+    }
+}
+
+function displayQuestion() {
+    if (currentQuestionIndex >= quizData.length) {
+        showResults();
+        return;
+    }
+
+    const question = quizData[currentQuestionIndex];
+    answered = false;
+
+    document.getElementById('progressBar').textContent = 
+        `Question ${currentQuestionIndex + 1} of ${quizData.length}`;
+    
+    document.getElementById('questionText').textContent = question.q;
+    
+    const optionsContainer = document.getElementById('optionsContainer');
+    optionsContainer.innerHTML = '';
+    document.getElementById('feedback').style.display = 'none';
+    document.getElementById('nextBtn').style.display = 'none';
+
+    question.options.forEach((option) => {
+        const btn = document.createElement('button');
+        btn.className = 'option-btn';
+        btn.textContent = option;
+        btn.onclick = () => checkAnswer(option, question.correct, btn);
+        optionsContainer.appendChild(btn);
+    });
+}
+
+function checkAnswer(selected, correct, btn) {
+    if (answered) return;
+    answered = true;
+
+    const allButtons = document.querySelectorAll('.option-btn');
+    allButtons.forEach(b => b.disabled = true);
+
+    const feedback = document.getElementById('feedback');
+    const isCorrect = selected === correct;
+
+    if (isCorrect) {
+        score++;
+        btn.classList.add('correct');
+        feedback.className = 'feedback correct';
+        feedback.textContent = '✓ Correct!';
+    } else {
+        btn.classList.add('incorrect');
+        feedback.className = 'feedback incorrect';
+        feedback.textContent = `✗ Wrong! The correct answer is: ${correct}`;
+        
+        allButtons.forEach(b => {
+            if (b.textContent === correct) {
+                b.classList.add('correct');
+            }
+        });
+    }
+
+    feedback.style.display = 'block';
+    
+    if (currentQuestionIndex < quizData.length - 1) {
+        document.getElementById('nextBtn').style.display = 'block';
+    } else {
+        document.getElementById('finishBtn').style.display = 'block';
+    }
+}
+
+function nextQuestion() {
+    currentQuestionIndex++;
+    displayQuestion();
+}
+
+function showResults() {
+    document.getElementById('quizSection').style.display = 'none';
+    document.getElementById('resultsSection').style.display = 'block';
+
+    const username = document.getElementById('username').value;
+    document.getElementById('userGreeting').textContent = `Great job, ${username}!`;
+    document.getElementById('scoreDisplay').textContent = `${score} / ${quizData.length}`;
+
+    const percentage = (score / quizData.length) * 100;
+    let message = '';
+    if (percentage === 100) message = "Perfect score! Outstanding! 🌟";
+    else if (percentage >= 80) message = "Excellent performance! 🎉";
+    else if (percentage >= 60) message = "Good effort! Keep practicing! 👍";
+    else message = "Keep studying and try again!";
+    
+    document.getElementById('performanceMessage').textContent = message;
+}
+</script>
+<button onclick="openChat()" class="chat-btn">
+    Open Study Chat
+</button>
+
+<script>
+function openChat() {
+    window.location.href = "chat.html";
+}
+</script>
+<script>
+let selectedSubject = "";
+let selectedTopic = "";
+
+const subjectTopics = {
+    Science: [
+        "Physics Basics", "Chemistry Basics", "Biology Basics",
+        "Force and Motion", "Light", "Sound",
+        "Human Body", "Plants", "Environment", "Matter"
+    ],
+    Mathematics: [
+        "Integers", "Fractions", "Decimals",
+        "Algebra Basics", "Linear Equations",
+        "Geometry", "Mensuration",
+        "Statistics", "Probability", "Ratios"
+    ],
+    English: [
+        "Nouns", "Pronouns", "Verbs",
+        "Tenses", "Adjectives", "Adverbs",
+        "Prepositions", "Articles", "Comprehension", "Vocabulary"
+    ],
+    Social: [
+        "History Basics", "Geography Basics", "Civics",
+        "Indian Constitution", "Resources",
+        "Climate", "Agriculture", "Population",
+        "Economics Basics", "Democracy"
+    ]
+};
+
+function selectSubject(subject) {
+    selectedSubject = subject;
+    selectedTopic = "";
+
+    document.getElementById("topicsSection").style.display = "block";
+    const topicsContainer = document.getElementById("topicsContainer");
+    topicsContainer.innerHTML = "";
+
+    document.querySelectorAll(".subject-buttons button")
+        .forEach(btn => btn.classList.remove("active"));
+
+    event.target.classList.add("active");
+
+    subjectTopics[subject].forEach(topic => {
+        const btn = document.createElement("button");
+        btn.textContent = topic;
+        btn.onclick = () => selectTopic(topic);
+        topicsContainer.appendChild(btn);
+    });
+}
+
+function selectTopic(topic) {
+    selectedTopic = topic;
+
+    document.querySelectorAll(".topic-buttons button")
+        .forEach(btn => btn.classList.remove("active"));
+
+    event.target.classList.add("active");
+
+    // Automatically start quiz
+    startQuizFromTopic();
+}
+
+function startQuizFromTopic() {
+    const username = document.getElementById('username').value;
+    const studentClass = document.getElementById('studentClass').value;
+    const studentAge = document.getElementById('studentAge').value;
+    const outputDiv = document.getElementById("output");
+
+    if (!username || !studentClass || !studentAge) {
+        outputDiv.textContent = "Please enter Name, Class and Age before selecting a topic.";
+        return;
+    }
+
+    if (!selectedSubject || !selectedTopic) {
+        outputDiv.textContent = "Please select a subject and topic.";
+        return;
+    }
+
+    // Hide setup and show quiz
+    
+    
+
+    // Start quiz generation
+    generateQuiz();
+}
+
+</script>
+
+
+
+</body>
+</html>
